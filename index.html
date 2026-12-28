@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blitar Menfess</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#e8f0fa;color:#1d2440;font-family:"Patrick Hand",system-ui,sans-serif;font-size:18px;padding:20px 12px 60px}
+main{max-width:520px;margin:auto}
+h1{font-family:"Caveat Brush",cursive;font-size:40px;color:#2746b8;margin-bottom:8px}
+textarea{width:100%;min-height:150px;padding:14px;border:2px solid #2746b8;border-radius:12px;font:inherit;resize:vertical;background:#fff;color:inherit}
+.slide{margin-top:28px}
+.row{display:flex;align-items:center;gap:10px}
+.preview{position:relative;flex:1;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:8px;box-shadow:0 8px 24px #1d244033}
+.hint{position:absolute;left:18%;right:18%;top:58%;text-align:center;color:#6b6f80;cursor:pointer}
+.add{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:#f5b21a;color:#1d2440;font-size:30px;cursor:pointer}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 56px 0 0}
+.actions button{font:inherit;padding:8px 14px;border-radius:8px;border:2px solid #2746b8;background:transparent;color:#2746b8;cursor:pointer}
+.actions .dl{width:100%;background:#2746b8;color:#fff}
+button:focus-visible,textarea:focus-visible{outline:3px solid #f5b21a;outline-offset:2px}
+[hidden]{display:none!important}
+.actions .name{width:100%;font:inherit;padding:8px 12px;border-radius:8px;border:2px solid #2746b8;background:#fff;color:inherit}
+.name:focus-visible{outline:3px solid #f5b21a;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Blitar Menfess</h1>
+  <textarea id="text" maxlength="5000" aria-label="Teks menfess" placeholder="Tulis menfess di sini…"></textarea>
+  <p id="info" aria-live="polite"></p>
+  <div id="slides"></div>
+</main>
+<input type="file" id="file" accept="image/*" hidden>
+<script>
+const W=1080,H=1350,$=id=>document.getElementById(id);
+const slides=[];
+let target=null;
+
+/* ---------- 5 tema ---------- */
+const MAX_WORDS=50;
+const THEMES=[
+ {name:'Padang',sky:['#4f86cf','#f6e5c4'],paper:'#f3f0e4',ink:'#22232b',accent:'#c47f00',deco:'grass'},
+ {name:'Malam',sky:['#0f1440','#4a3b82'],paper:'#e9e7fb',ink:'#1c1b4a',accent:'#5b45c9',deco:'stars'},
+ {name:'Retro',sky:['#8fa3b8','#e4e8ee'],paper:'#fffdf4',ink:'#2c3766',accent:'#53639c',deco:'checker'},
+ {name:'Sakura',sky:['#f7a8c0','#ffe6ee'],paper:'#fff9fa',ink:'#5a2238',accent:'#c93f6c',deco:'petals'},
+ {name:'Kraft',sky:['#a9784f','#7a5235'],paper:'#f8ecd0',ink:'#3a2a1a',accent:'#2f6f5e',deco:'tape'}
+];
+// urutan tema diacak setiap halaman dibuka
+const order=THEMES.map((_,i)=>i);
+for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+let cache={};
+
+function background(n){
+  if(cache[n])return cache[n];
+  const t=THEMES[n],bg=document.createElement('canvas');bg.width=W;bg.height=H;
+  const c=bg.getContext('2d');
+  let seed=n+7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  const dot=(x,y,r,f)=>{c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,7);c.fill()};
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,t.sky[0]);g.addColorStop(1,t.sky[1]);
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+  if(t.deco==='grass'){
+    c.fillStyle='#668452';c.beginPath();c.moveTo(0,1070);c.quadraticCurveTo(400,930,W,1050);c.lineTo(W,H);c.lineTo(0,H);c.fill();
+    c.lineWidth=3;
+    for(let i=0;i<1400;i++){const x=rnd()*W,y=1100+rnd()*270;c.strokeStyle=i%2?'#3f5c31':'#b5b66a';c.beginPath();c.moveTo(x,y);c.lineTo(x+rnd()*24-12,y-25-rnd()*30);c.stroke()}
+    for(let i=0;i<70;i++)dot(rnd()*W,rnd()*600,2+rnd()*5,'#ffffffaa');
+  }
+  if(t.deco==='stars'){
+    for(let i=0;i<260;i++)dot(rnd()*W,rnd()*H,1+rnd()*3,'#fff');
+    dot(930,130,75,'#ffe89a');dot(960,105,65,'#1c2053');
+  }
+  if(t.deco==='checker'){
+    for(let x=0;x<15;x++)for(let y of [0,1,16,17]){c.fillStyle=(x+y)%2?'#f5f2e6':'#53639c';c.fillRect(x*72,y<2?y*40:H-(18-y)*40,72,40)}
+  }
+  if(t.deco==='petals'){
+    for(let i=0;i<110;i++){c.fillStyle=i%2?'#fff':'#ee7fa3';c.beginPath();c.ellipse(rnd()*W,rnd()*H,24,12,rnd()*3,0,7);c.fill()}
+  }
+  if(t.deco==='tape'){
+    for(let i=0;i<5000;i++)dot(rnd()*W,rnd()*H,1.5,i%2?'#ffffff33':'#00000033');
+  }
+  c.shadowColor='#0006';c.shadowBlur=30;c.shadowOffsetY=14;
+  c.fillStyle=t.paper;c.fillRect(100,200,880,1060);c.shadowColor='transparent';
+  if(t.deco==='tape'){
+    [[120,215,-.7],[960,215,.7]].forEach(([x,y,a])=>{c.save();c.translate(x,y);c.rotate(a);c.fillStyle='#2f6f5ecc';c.fillRect(-100,-28,200,56);c.restore()});
+  }else{
+    c.fillStyle='#a3a8b0';c.beginPath();c.moveTo(465,170);c.lineTo(615,170);c.lineTo(700,250);c.lineTo(380,250);c.fill();
+    c.strokeStyle='#d5d8dc';c.lineWidth=22;c.beginPath();c.arc(540,150,42,0,7);c.stroke();
+  }
+  c.textAlign='center';c.fillStyle=t.accent;c.font='108px "Caveat Brush", cursive';
+  c.fillText('Blitar Menfess',540,388,780);
+  return cache[n]=bg;
+}
+
+/* ---------- teks: bungkus & ukuran otomatis ---------- */
+function wrap(c,text,max){
+  const out=[];
+  for(const p of text.split('\n')){
+    let line='';
+    for(const word of p.split(/\s+/).filter(Boolean)){
+      const test=line?line+' '+word:word;
+      if(c.measureText(test).width<=max){line=test;continue}
+      if(line)out.push(line);
+      line='';
+      for(const ch of word){
+        if(c.measureText(line+ch).width>max){out.push(line);line=ch}else line+=ch;
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
+function drawText(c,text,color){
+  const maxW=740,maxH=710;
+  let lo=8,hi=54,size=8;
+  const fit=s=>{c.font=`${s}px "Patrick Hand", cursive`;return wrap(c,text,maxW)};
+  while(lo<=hi){
+    const mid=(lo+hi)>>1;
+    if(fit(mid).length*mid*1.05<=maxH){size=mid;lo=mid+1}else hi=mid-1;
+  }
+  const lines=fit(size),lh=size*1.05,scale=Math.min(1,maxH/(lines.length*lh));
+  c.save();c.translate(170,470);c.scale(scale,scale);
+  c.fillStyle=color;c.textAlign='left';c.textBaseline='top';
+  lines.forEach((l,i)=>c.fillText(l,0,i*lh));
+  c.restore();
+}
+// pecah teks: maksimal MAX_WORDS kata per gambar, baris baru tetap dipertahankan
+function pages(){
+  const words=$('text').value.match(/\s*\S+/g)||[],out=[];
+  for(let i=0;i<words.length;i+=MAX_WORDS)out.push(words.slice(i,i+MAX_WORDS).join('').trim());
+  return out.length?out:['Tulis pesan manismu di sini'];
+}
+
+/* ---------- render ---------- */
+function draw(s,i,text){
+  const c=s.canvas.getContext('2d');
+  const n=order[i%order.length];
+  c.drawImage(background(n),0,0);
+  if(s.auto){
+    drawText(c,text,THEMES[n].ink);
+  }else if(s.img){
+    const k=Math.min(740/s.img.width,680/s.img.height);
+    const w=s.img.width*k,h=s.img.height*k,x=540-w/2,y=830-h/2;
+    c.fillStyle='#fff';c.shadowColor='#0005';c.shadowBlur=18;
+    c.fillRect(x-14,y-14,w+28,h+28);c.shadowColor='transparent';
+    c.drawImage(s.img,x,y,w,h);
+  }
+}
+function newSlide(auto=false){
+  const el=document.createElement('section');
+  el.className='slide';
+  el.innerHTML=`<div class="row"><div class="preview"><canvas width="${W}" height="${H}" role="img"></canvas>
+    <div class="hint">Ketuk untuk unggah gambar</div></div>
+    <button class="add" aria-label="Tambah slide">+</button></div>
+    <div class="actions"><input class="name" type="text" aria-label="Nama file"><button class="dl"></button><button class="up"></button>
+    <button class="rm">Hapus gambar</button><button class="del">Hapus slide</button></div>`;
+  const q=x=>el.querySelector(x);
+  const s={el,canvas:q('canvas'),img:null,auto,code:String(Math.floor(Math.random()*100000)).padStart(5,'0')};
+  const pick=()=>{target=s;$('file').click()};
+  q('.hint').onclick=q('.up').onclick=pick;
+  q('.add').onclick=()=>{slides.splice(slides.indexOf(s)+1,0,newSlide());render()};
+  q('.rm').onclick=()=>{s.img=null;render()};
+  q('.del').onclick=()=>{slides.splice(slides.indexOf(s),1);el.remove();render()};
+  q('.dl').onclick=()=>download(s);
+  return s;
+}
+function render(){
+  const text=pages();
+  let autos=slides.filter(s=>s.auto);
+  while(autos.length<text.length){
+    const s=newSlide(true);
+    slides.splice(slides.indexOf(autos[autos.length-1])+1,0,s);autos.push(s);
+  }
+  while(autos.length>text.length){const s=autos.pop();slides.splice(slides.indexOf(s),1);s.el.remove()}
+  const count=($('text').value.match(/\S+/g)||[]).length;
+  $('info').textContent=`${count} kata, maksimal ${MAX_WORDS} kata per gambar (${text.length} gambar teks)`;
+  let t=0;
+  slides.forEach((s,i)=>{
+    const q=x=>s.el.querySelector(x);
+    if($('slides').children[i]!==s.el)$('slides').insertBefore(s.el,$('slides').children[i]||null);
+    q('canvas').setAttribute('aria-label','Preview gambar '+(i+1));
+    q('.dl').textContent='Download gambar '+(i+1);
+    q('.name').placeholder=`menfessblitar-gambar${i+1}-${s.code}.png`;
+    q('.up').textContent=s.img?'Ganti gambar':'Unggah gambar';
+    q('.up').hidden=q('.del').hidden=s.auto;
+    q('.rm').hidden=s.auto||!s.img;
+    q('.hint').hidden=s.auto||!!s.img;
+    draw(s,i,s.auto?text[t++]:'');
+  });
+}
+function download(s){
+  const n=slides.indexOf(s)+1;
+  if(!s.auto&&!s.img&&!confirm('Slide ini belum ada gambarnya. Tetap download?'))return;
+  s.canvas.toBlob(b=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(b);const name=s.el.querySelector('.name').value.trim().replace(/\.png$/i,'').replace(/[\\/:*?"<>|]/g,'-');
+    a.download=`${name||`menfessblitar-gambar${n}-${s.code}`}.png`;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  },'image/png');
+}
+$('file').onchange=e=>{
+  const f=e.target.files[0],s=target;e.target.value='';
+  if(!f||!s)return;
+  const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{s.img=img;URL.revokeObjectURL(url);render()};
+  img.onerror=()=>alert('Gambar tidak bisa dibuka. Coba file JPG atau PNG.');
+  img.src=url;
+};
+$('text').oninput=render;
+
+function start(){cache={};render()}
+slides.push(newSlide(true));
+start();
+// gambar ulang setelah font termuat
+if(document.fonts)Promise.all(['40px "Caveat Brush"','40px "Patrick Hand"'].map(f=>document.fonts.load(f))).then(start).catch(()=>{});
+document.fonts&&document.fonts.addEventListener('loadingdone',start);
+</script>
+</body>
+</html>
